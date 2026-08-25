@@ -1,0 +1,55 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: rikkeipay-assistant
+  main:
+    allow-bean-definition-overriding: true
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:mock-api-key-for-local-demo}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      chat:
+        options:
+          model: gpt-4o-mini
+          temperature: 0.7
+
+# ===================================================================
+# Langfuse & OpenTelemetry Distributed Tracing Configuration
+# ===================================================================
+langfuse:
+  public-key: pk-lf-local
+  secret-key: sk-lf-local-secret
+  host: http://localhost:3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,env
+  tracing:
+    sampling:
+      probability: 1.0 # 100% trace sampling for comprehensive transaction monitoring
+    otel:
+      batch-processor:
+        # Cơ chế phòng thủ chống nghẽn (Congestion Defense & Buffer Sizing)
+        max-queue-size: 2048          # Kích thước hàng đợi tối đa trong RAM (Drop Spans khi đầy để chống OOM)
+        schedule-delay: 5000ms        # Khoảng trễ tối đa trước khi gom lô gửi đi (5s)
+        max-export-batch-size: 512    # Số lượng spans tối đa gửi trong một batch HTTP request
+        export-timeout: 30000ms       # Thời gian timeout tối đa cho mỗi đợt export (30s)
+  otlp:
+    tracing:
+      endpoint: http://localhost:3000/api/public/otel/v1/traces
+      timeout: 30s
+      headers:
+        # Basic <base64(pk-lf-local:sk-lf-local-secret)> = Basic cGstbGYtbG9jYWw6c2stbGYtbG9jYWwtc2VjcmV0
+        Authorization: "Basic cGstbGYtbG9jYWw6c2stbGYtbG9jYWwtc2VjcmV0"
+
+logging:
+  level:
+    root: INFO
+    com.example.ex1: DEBUG
+    io.opentelemetry: INFO
+    io.micrometer.tracing: DEBUG
+    org.springframework.ai: INFO
